@@ -74,12 +74,19 @@ const paymentPlanTitle = document.getElementById('payment-plan-title');
 const paymentPlanPrice = document.getElementById('payment-plan-price');
 const paymentSelectionUi = document.getElementById('payment-selection-ui');
 const paymentWaitingUi = document.getElementById('payment-waiting-ui');
-const proceedPaymentBtn = document.getElementById('proceed-payment-btn');
 const paymentAppSelect = document.getElementById('payment-app-select');
 const paymentTargetDisplay = document.getElementById('payment-target-display');
 const paymentAppNameDisplay = document.getElementById('payment-app-name-display');
+const proceedPaymentBtn = document.getElementById('proceed-payment-btn');
 const cancelPaymentBtn = document.getElementById('cancel-payment-btn');
 
+// Screenshot verification elements
+const paymentVerificationUi = document.getElementById('payment-verification-ui');
+const screenshotUpload = document.getElementById('screenshot-upload');
+const screenshotPreview = document.getElementById('screenshot-preview');
+const uploadPlaceholder = document.getElementById('upload-placeholder');
+const submitScreenshotBtn = document.getElementById('submit-screenshot-btn');
+const verificationStatus = document.getElementById('verification-status');
 let pendingPlanSelection = null;
 const planPrices = {
     'Free Plan': 0,
@@ -541,7 +548,7 @@ function updateTotal() {
             document.getElementById('budget-amount-display').innerText = monthlyBudget.toLocaleString('en-IN');
             
             const percentage = Math.min((total / monthlyBudget) * 100, 100);
-            const isOverBudget = total >= monthlyBudget;
+            const isOverBudget = total > monthlyBudget;
             const percentageUsed = Math.round((total / monthlyBudget) * 100);
             
             document.getElementById('budget-status').innerText = `${percentageUsed}% used`;
@@ -550,6 +557,18 @@ function updateTotal() {
             const progressBar = document.getElementById('budget-progress');
             progressBar.style.width = `${percentage}%`;
             progressBar.style.backgroundColor = isOverBudget ? 'var(--danger)' : 'var(--accent-primary)';
+            
+            const remaining = monthlyBudget - total;
+            const remainingDisplay = document.getElementById('budget-remaining-display');
+            if (remainingDisplay) {
+                if (remaining >= 0) {
+                    remainingDisplay.innerText = `Remaining: ₹${Math.round(remaining).toLocaleString('en-IN')}`;
+                    remainingDisplay.style.color = '#34d399'; // green
+                } else {
+                    remainingDisplay.innerText = `Over budget by: ₹${Math.round(Math.abs(remaining)).toLocaleString('en-IN')}`;
+                    remainingDisplay.style.color = 'var(--danger)'; // red
+                }
+            }
         } else {
             budgetContainer.style.display = 'none';
         }
@@ -799,6 +818,7 @@ planCards.forEach(card => {
                 // Show selection UI, hide waiting UI
                 if (paymentSelectionUi) paymentSelectionUi.style.display = 'block';
                 if (paymentWaitingUi) paymentWaitingUi.style.display = 'none';
+                if (paymentVerificationUi) paymentVerificationUi.style.display = 'none';
                 
                 if (paymentModal) paymentModal.style.display = 'flex';
             }
@@ -851,43 +871,157 @@ if (proceedPaymentBtn) {
             deepLink = `bhim://pay?pa=${targetId}&pn=HomeExpense&am=${amount}&cu=INR`;
             appName = "BHIM";
         } else if (appChoice === 'whatsapp') {
-            deepLink = `whatsapp://send?phone=91${targetId}&text=Hi,%20I%20want%20to%20pay%20%E2%82%B9${amount}%20for%20the%20${pendingPlanSelection}`;
+            deepLink = `whatsapp://send?phone=91${targetId}&text=open%20pay%20menu`;
             appName = "WhatsApp";
         } else if (appChoice === 'cred') {
             deepLink = `credpay://pay?pa=${targetId}&pn=HomeExpense&am=${amount}&cu=INR`;
             appName = "CRED";
         }
         
-        // Update UI
-        if (paymentSelectionUi) paymentSelectionUi.style.display = 'none';
-        if (paymentWaitingUi) paymentWaitingUi.style.display = 'block';
-        if (paymentAppNameDisplay) paymentAppNameDisplay.innerText = appName;
-        if (paymentPlanTitle) paymentPlanTitle.innerText = `Redirecting to ${appName}...`;
+        // Open the payment app reliably without opening blank tabs
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = deepLink;
+        document.body.appendChild(iframe);
+        setTimeout(() => document.body.removeChild(iframe), 2000);
         
-        // Detect visibility
-        const fallbackTimeout = setTimeout(() => {
-            if (paymentModal) paymentModal.style.display = 'none';
-            alert(`Error: ${appName} not found on this device. Please install it or try another app.`);
-            pendingPlanSelection = null;
-        }, 2500);
+        // Simulate waiting for them to come back
+        setTimeout(() => {
+            // Once they (presumably) come back, show the Verification UI
+            if (paymentSelectionUi) paymentSelectionUi.style.display = 'none';
+            if (paymentWaitingUi) paymentWaitingUi.style.display = 'none';
+            if (paymentVerificationUi) paymentVerificationUi.style.display = 'block';
+            
+            // Reset verification UI
+            if (screenshotPreview) {
+                screenshotPreview.style.display = 'none';
+                screenshotPreview.src = '';
+            }
+            if (uploadPlaceholder) uploadPlaceholder.style.display = 'block';
+            if (submitScreenshotBtn) submitScreenshotBtn.disabled = true;
+            if (verificationStatus) verificationStatus.style.display = 'none';
+            if (paymentPlanTitle) paymentPlanTitle.innerText = "Verify Payment";
+            if (paymentPlanPrice) paymentPlanPrice.style.display = 'none';
+            
+        }, 1500); // Give them 1.5s to get redirected out of the browser
+    });
+}
 
-        const visibilityListener = () => {
-            if (document.hidden) {
-                clearTimeout(fallbackTimeout);
+// Cancel Verification
+const cancelVerificationBtn = document.getElementById('cancel-verification-btn');
+if (cancelVerificationBtn) {
+    cancelVerificationBtn.addEventListener('click', () => {
+        if (paymentModal) paymentModal.style.display = 'none';
+        pendingPlanSelection = null;
+        if (paymentPlanPrice) paymentPlanPrice.style.display = 'block';
+    });
+}
+
+// Screenshot Upload Logic
+let currentScreenshotFile = null;
+
+if (screenshotUpload) {
+    screenshotUpload.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) {
+            currentScreenshotFile = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                if (screenshotPreview) {
+                    screenshotPreview.src = e.target.result;
+                    screenshotPreview.style.display = 'block';
+                }
+                if (uploadPlaceholder) uploadPlaceholder.style.display = 'none';
+                if (submitScreenshotBtn) submitScreenshotBtn.disabled = false;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+    });
+}
+
+if (submitScreenshotBtn) {
+    submitScreenshotBtn.addEventListener('click', async () => {
+        if (!currentScreenshotFile) return;
+        
+        submitScreenshotBtn.style.display = 'none';
+        if (cancelVerificationBtn) cancelVerificationBtn.style.display = 'none';
+        
+        if (verificationStatus) {
+            verificationStatus.style.display = 'block';
+            verificationStatus.innerHTML = '<span class="icon spin">⏳</span> Scanning image with AI...';
+            verificationStatus.style.color = '#fbbf24';
+        }
+        
+        try {
+            // Run Tesseract OCR on the image
+            const result = await Tesseract.recognize(currentScreenshotFile, 'eng');
+            const extractedText = result.data.text.toLowerCase();
+            
+            console.log("OCR Result:", extractedText);
+            
+            // Check for required elements
+            const requiredAmount = planPrices[pendingPlanSelection].toString();
+            const hasPaytm = extractedText.includes("paytm");
+            const hasNumber = extractedText.includes("9999373563");
+            const hasAmount = extractedText.includes(requiredAmount);
+            
+            // Check Date (basic check if it contains today's day/month)
+            const today = new Date();
+            const dayStr = today.getDate().toString();
+            const monthNames = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+            const monthStr = monthNames[today.getMonth()];
+            
+            // We loosely check if the day or month exists in the text
+            const hasDate = extractedText.includes(dayStr) || extractedText.includes(monthStr);
+            
+            if (hasPaytm && hasNumber && hasAmount && hasDate) {
+                // Success
+                if (verificationStatus) {
+                    verificationStatus.innerHTML = '<span class="icon">✅</span> Valid Paytm Transfer Detected!';
+                    verificationStatus.style.color = '#34d399';
+                }
                 
                 setTimeout(() => {
+                    grantPlan(pendingPlanSelection);
+                    pendingPlanSelection = null;
                     if (paymentModal) paymentModal.style.display = 'none';
-                    if (pendingPlanSelection) {
-                        grantPlan(pendingPlanSelection);
-                        pendingPlanSelection = null;
-                    }
-                    document.removeEventListener('visibilitychange', visibilityListener);
+                    
+                    // Reset UI for next time
+                    if (paymentVerificationUi) paymentVerificationUi.style.display = 'none';
+                    if (submitScreenshotBtn) submitScreenshotBtn.style.display = 'block';
+                    if (cancelVerificationBtn) cancelVerificationBtn.style.display = 'block';
+                    if (paymentPlanPrice) paymentPlanPrice.style.display = 'block';
+                }, 2000);
+            } else {
+                // Failure
+                if (verificationStatus) {
+                    let missing = [];
+                    if (!hasPaytm) missing.push("Paytm");
+                    if (!hasNumber) missing.push("9999373563");
+                    if (!hasAmount) missing.push("₹" + requiredAmount);
+                    if (!hasDate) missing.push("Today's Date");
+                    
+                    verificationStatus.innerHTML = `<span class="icon">❌</span> Invalid Screenshot! Missing: ${missing.join(', ')}`;
+                    verificationStatus.style.color = 'var(--danger)';
+                }
+                
+                // Allow them to try again
+                setTimeout(() => {
+                    submitScreenshotBtn.style.display = 'block';
+                    if (cancelVerificationBtn) cancelVerificationBtn.style.display = 'block';
+                    verificationStatus.style.display = 'none';
                 }, 4000);
             }
-        };
-        document.addEventListener('visibilitychange', visibilityListener);
-        
-        window.location.href = deepLink;
+        } catch (error) {
+            console.error(error);
+            if (verificationStatus) {
+                verificationStatus.innerHTML = '<span class="icon">❌</span> Error reading image. Please try again.';
+                verificationStatus.style.color = 'var(--danger)';
+            }
+            setTimeout(() => {
+                submitScreenshotBtn.style.display = 'block';
+                if (cancelVerificationBtn) cancelVerificationBtn.style.display = 'block';
+            }, 2000);
+        }
     });
 }
 

@@ -39,12 +39,24 @@
     <main class="main-content">
         <!-- Dashboard View -->
         <div id="dashboard-view" class="view active">
-            <header class="top-header">
-                <div>
+            <header class="top-header" style="display:flex; flex-wrap:wrap; gap: 1rem; align-items:center;">
+                <div style="flex: 1 1 auto;">
                     <h2>Dashboard Overview</h2>
                     <p class="subtitle">Track and manage your daily expenses</p>
                 </div>
-                <div class="total-display-card">
+                
+                <div id="budget-container" class="total-display-card" style="display:none; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color); flex: 1 1 200px;">
+                    <div style="display:flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <p class="subtitle" style="margin:0;">Budget (<span id="budget-amount-display">0</span>)</p>
+                        <p class="subtitle" id="budget-status" style="margin:0; font-weight:bold;">0%</p>
+                    </div>
+                    <div style="width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-bottom: 0.5rem;">
+                        <div id="budget-progress" style="height: 100%; width: 0%; background: var(--accent-primary); transition: width 0.3s ease;"></div>
+                    </div>
+                    <p id="budget-remaining-display" style="margin:0; font-size: 0.9rem; color: #34d399;">Remaining: ₹0</p>
+                </div>
+
+                <div class="total-display-card" style="flex: 1 1 200px;">
                     <p class="subtitle">Total Spent</p>
                     <div class="total-display">
                         <span class="currency">₹</span><span id="total-amount">0</span>
@@ -308,6 +320,30 @@
                 </div>
                 <p style="font-size: 0.9rem; color: var(--text-secondary);">Please complete the payment in the opened app. The plan will unlock automatically once detected.</p>
             </div>
+            
+            <!-- Payment Verification UI -->
+            <div id="payment-verification-ui" style="display:none; text-align: center;">
+                <h3 style="margin-bottom: 1rem;">Verify Your Payment</h3>
+                <p style="margin-bottom: 1.5rem; color: var(--text-secondary);">Please upload a screenshot of your successful transaction to activate your plan.</p>
+                
+                <div style="background: rgba(255,255,255,0.05); padding: 2rem; border-radius: 8px; margin-bottom: 1.5rem; border: 2px dashed var(--border-color); position: relative; overflow: hidden;" id="upload-zone">
+                    <input type="file" id="screenshot-upload" accept="image/*" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 5;">
+                    <div id="upload-placeholder">
+                        <span class="icon" style="font-size: 2rem; color: var(--accent-primary); display: block; margin-bottom: 0.5rem;">📸</span>
+                        <span style="font-weight: 600;">Tap to Upload Screenshot</span>
+                    </div>
+                    <img id="screenshot-preview" style="display:none; max-width: 100%; max-height: 150px; border-radius: 8px; margin: 0 auto; position: relative; z-index: 1;">
+                </div>
+
+                <div id="verification-status" style="display:none; margin-bottom: 1.5rem; color: #fbbf24; font-weight: 600;">
+                    <span class="icon spin">⏳</span> Verifying payment...
+                </div>
+
+                <div style="display: flex; gap: 1rem; justify-content: center;">
+                    <button id="cancel-verification-btn" class="btn-primary" style="background-color: transparent; border: 1px solid var(--text-secondary); color: var(--text-secondary); flex: 1;">Cancel</button>
+                    <button id="submit-screenshot-btn" class="btn-primary" style="flex: 2;" disabled>Submit Screenshot</button>
+                </div>
+            </div>
         </div>
     </div>
     <style>
@@ -315,6 +351,7 @@
     </style>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

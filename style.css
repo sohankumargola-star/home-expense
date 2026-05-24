@@ -57,6 +57,9 @@ body {
     display: block;
 }
 
+@keyframes spin { 100% { transform: rotate(360deg); } }
+.spin { display: inline-block; animation: spin 2s linear infinite; }
+
 /* Sidebar - Full Height Pro Style */
 .sidebar {
     width: 280px;
